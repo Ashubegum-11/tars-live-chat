@@ -1,36 +1,187 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 💬 Tars Live Chat
 
-## Getting Started
+A full-stack real-time chat application built with **Next.js, Clerk, and Convex**.
 
-First, run the development server:
+This project demonstrates authentication, real-time messaging, presence tracking, and modern production deployment.
+
+---
+
+## 🚀 Live Demo
+
+👉 [https://tars-live-chat-six.vercel.app/](https://tars-live-chat-six.vercel.app/)
+
+---
+
+## 🛠 Tech Stack
+
+* **Frontend:** Next.js 16 (App Router)
+* **Backend:** Convex (Realtime Database + Server Functions)
+* **Authentication:** Clerk
+* **Styling:** Tailwind CSS
+* **Deployment:** Vercel
+
+---
+
+## ✨ Features
+
+### 🔐 Authentication
+
+* Secure login & signup using Clerk
+* Session handling
+* Protected chat routes
+
+### 💬 Real-Time Messaging
+
+* Instant message updates
+* Auto-scroll to latest message
+* Message timestamps
+* Empty state handling
+
+### 🟢 Presence System
+
+* Online indicator
+* Offline detection (tab switch, logout, browser close)
+* Last seen display
+
+### 🔔 Smart UX
+
+* Unread message badge
+* Typing indicator
+* Search users
+* Responsive layout (Mobile + Desktop)
+
+---
+
+## 📂 Project Structure
+
+```
+convex/        → Backend (schema, queries, mutations)
+src/app/       → Frontend (UI & chat components)
+```
+
+---
+
+# 🧑‍💻 Running This Project Locally
+
+If you want to install and use this project locally, follow these steps:
+
+---
+
+## 1️⃣ Clone the Repository
+
+```bash
+git clone https://github.com/Ashubegum-11/tars-live-chat.git
+cd tars-live-chat
+```
+
+---
+
+## 2️⃣ Install Dependencies
+
+```bash
+npm install
+```
+
+---
+
+## 3️⃣ Setup Environment Variables
+
+Create a file in the root directory:
+
+```
+.env.local
+```
+
+Add the following:
+
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
+CLERK_SECRET_KEY=your_clerk_secret_key
+NEXT_PUBLIC_CONVEX_URL=your_convex_url
+```
+
+You can get:
+
+* Clerk keys → Clerk Dashboard → API Keys
+* Convex URL → After running `npx convex deploy`
+
+---
+
+## 4️⃣ Run Convex Backend
+
+```bash
+npx convex dev
+```
+
+---
+
+## 5️⃣ Start Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+App will run at:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+# 🚀 Deploying This Project
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy Frontend (Vercel)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push code to GitHub
+2. Import project in Vercel
+3. Add Environment Variables in Vercel:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   * `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+   * `CLERK_SECRET_KEY`
+   * `NEXT_PUBLIC_CONVEX_URL`
+4. Click Deploy
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy Backend (Convex)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx convex deploy
+```
+
+Copy the production Convex URL and update:
+
+```
+NEXT_PUBLIC_CONVEX_URL
+```
+
+---
+
+# 🧠 Architecture Overview
+
+1. Clerk handles authentication.
+2. On login, user is created or updated in Convex.
+3. Conversations are stored in Convex.
+4. Messages update in real-time using Convex subscriptions.
+5. Presence is handled using visibility and unload browser events.
+
+---
+
+# 🎯 Assignment Goals Covered
+
+* Authentication
+* Real-time messaging
+* Online/Offline detection
+* Typing indicator
+* Unread badge
+* Smart scroll
+* Responsive UI
+* Production deployment
+
+---
+
+# 👩‍💻 Author
+
+**Ashu Begum**
+GitHub: [https://github.com/Ashubegum-11](https://github.com/Ashubegum-11)
