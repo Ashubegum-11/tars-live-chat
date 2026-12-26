@@ -100,12 +100,19 @@ export default function Home() {
       goOffline();
     };
 
+    // Check in regularly so the server knows this app is still open
+    const heartbeat = setInterval(() => {
+      if (!document.hidden) goOnline();
+    }, 20_000);
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
+      clearInterval(heartbeat);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("beforeunload", handleBeforeUnload);
+      goOffline(); // covers logging out
     };
   }, [user, createOrUpdateUser, setOffline]);
 

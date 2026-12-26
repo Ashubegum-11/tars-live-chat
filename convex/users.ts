@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
 export const createOrUpdateUser = mutation({
@@ -60,5 +60,20 @@ export const setOffline = mutation({
       isOnline: false,
       lastSeen: Date.now(),
     });
+  },
+});
+
+// Marks users offline when their app has stopped checking in
+export const markStaleOffline = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const cutoff = Date.now() - 60_000;
+    const users = await ctx.db.query("users").collect();
+
+    for (const user of users) {
+      if (user.isOnline && user.lastSeen < cutoff) {
+        await ctx.db.patch(user._id, { isOnline: false });
+      }
+    }
   },
 });
