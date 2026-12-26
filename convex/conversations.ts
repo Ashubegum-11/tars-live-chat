@@ -70,11 +70,18 @@ export const getUserConversations = query({
 export const setTyping = mutation({
   args: {
     conversationId: v.id("conversations"),
-    userId: v.optional(v.id("users")),
+    userId: v.id("users"),
+    isTyping: v.boolean(),
   },
   handler: async (ctx, args) => {
+    const conversation = await ctx.db.get(args.conversationId);
+    if (!conversation) return;
+
+    // Only the person who is shown as typing can clear the indicator
+    if (!args.isTyping && conversation.typingUser !== args.userId) return;
+
     await ctx.db.patch(args.conversationId, {
-      typingUser: args.userId,
+      typingUser: args.isTyping ? args.userId : undefined,
     });
   },
 }); 

@@ -8,6 +8,7 @@ import {
 import { useEffect, useState, useRef } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
+import type { Doc, Id } from "../../convex/_generated/dataModel";
 
 /* ---------------- TIME FORMATTERS ---------------- */
 
@@ -56,7 +57,7 @@ export default function Home() {
     currentUser ? { userId: currentUser._id } : "skip"
   );
 
-  const [conversationId, setConversationId] = useState<any>(null);
+  const [conversationId, setConversationId] = useState<Id<"conversations"> | null>(null);
   const [search, setSearch] = useState("");
 
   /* ---------------- SET ONLINE ---------------- */
@@ -70,7 +71,7 @@ export default function Home() {
       email: user.primaryEmailAddress?.emailAddress || "",
       imageUrl: user.imageUrl,
     });
-  }, [user]);
+  }, [user, createOrUpdateUser]);
 
   /* ---------------- PRESENCE ---------------- */
 
@@ -106,7 +107,7 @@ export default function Home() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, [user]);
+  }, [user, createOrUpdateUser, setOffline]);
 
   /* ---------------- SEARCH ---------------- */
 
@@ -116,6 +117,18 @@ export default function Home() {
         u.clerkId !== user?.id &&
         u.name.toLowerCase().includes(search.toLowerCase())
     ) || [];
+
+  const conversationWith = (otherId: Id<"users">) =>
+    conversations?.find((c) => c.participants.includes(otherId));
+
+  const activeConversation = conversations?.find((c) => c._id === conversationId);
+  const otherUser = users?.find(
+    (u) =>
+      u._id !== currentUser?._id &&
+      activeConversation?.participants.includes(u._id)
+  );
+  const isOtherTyping =
+    !!otherUser?.isOnline && activeConversation?.typingUser === otherUser._id;
 
   /* ---------------- UI RETURN ---------------- */
 
@@ -142,7 +155,11 @@ export default function Home() {
       ) : (
         <>
           {/* SIDEBAR */}
-          <div className="w-1/3 bg-white border-r shadow-sm flex flex-col">
+          <div
+            className={`${
+              conversationId ? "hidden md:flex" : "flex"
+            } w-full md:w-1/3 bg-white border-r shadow-sm flex-col overflow-y-auto`}
+          >
             <div className="p-4">
               <div className="flex justify-between mb-4">
                 <h1 className="font-bold text-xl">Messages</h1>
@@ -157,7 +174,7 @@ export default function Home() {
                 onChange={(e) => setSearch(e.target.value)}
               />
 
-              {filteredUsers.map((u: any) => (
+              {filteredUsers.map((u) => (
                 <div
                   key={u._id}
                   onClick={async () => {
@@ -173,14 +190,20 @@ export default function Home() {
                   }}
                   className="p-3 rounded-xl mb-2 cursor-pointer hover:bg-gray-100 transition"
                 >
-                  <div className="font-medium">{u.name}</div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">{u.name}</span>
+                    {!!conversationWith(u._id)?.unreadCount && (
+                      <span className="bg-blue-600 text-white text-xs rounded-full px-2 py-0.5">
+                        {conversationWith(u._id)?.unreadCount}
+                      </span>
+                    )}
+                  </div>
 
                   {u.isOnline ? (
                     <div className="text-xs text-green-600">Online</div>
                   ) : (
                     <div className="text-xs text-gray-400">
-                      Last seen{" "}
-                      {new Date(u.lastSeen).toLocaleTimeString()}
+                      {formatLastSeen(u.lastSeen)}
                     </div>
                   )}
                 </div>
@@ -189,12 +212,28 @@ export default function Home() {
           </div>
 
           {/* CHAT AREA */}
-          <div className="flex-1 p-4">
-            {conversationId ? (
-              <ChatWindow
-                conversationId={conversationId}
-                currentUser={currentUser}
-              />
+          <div
+            className={`${
+              conversationId ? "flex" : "hidden md:flex"
+            } flex-1 min-w-0 flex-col p-4`}
+          >
+            {conversationId && currentUser ? (
+              <>
+                <button
+                  onClick={() => setConversationId(null)}
+                  className="md:hidden self-start mb-2 text-blue-600"
+                >
+                  ← Back
+                </button>
+                <div className="flex-1 min-h-0">
+                  <ChatWindow
+                    key={conversationId}
+                    conversationId={conversationId}
+                    currentUser={currentUser}
+                    typingName={isOtherTyping ? otherUser.name : null}
+                  />
+                </div>
+              </>
             ) : (
               <div className="flex items-center justify-center h-full text-gray-500">
                 Select a conversation to start chatting.
@@ -209,19 +248,61 @@ export default function Home() {
 
 /* ---------------- CHAT WINDOW ---------------- */
 
-function ChatWindow({ conversationId, currentUser }: any) {
+function ChatWindow({
+  conversationId,
+  currentUser,
+  typingName,
+}: {
+  conversationId: Id<"conversations">;
+  currentUser: Doc<"users">;
+  typingName: string | null;
+}) {
   const messages = useQuery(api.messages.getMessages, {
     conversationId,
   });
 
   const sendMessage = useMutation(api.messages.sendMessage);
 
+  const markAsSeen = useMutation(api.messages.markAsSeen);
+  const setTyping = useMutation(api.conversations.setTyping);
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [text, setText] = useState("");
+
+  // Mark incoming messages as read while this chat is on screen
+  useEffect(() => {
+    const markRead = () => {
+      if (!document.hidden) {
+        markAsSeen({ conversationId, userId: currentUser._id });
+      }
+    };
+    markRead();
+    document.addEventListener("visibilitychange", markRead);
+    return () => document.removeEventListener("visibilitychange", markRead);
+  }, [messages, conversationId, currentUser._id, markAsSeen]);
+
+  const updateTyping = (isTyping: boolean) => {
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    typingTimer.current = isTyping
+      ? setTimeout(() => updateTyping(false), 2000)
+      : null;
+    setTyping({ conversationId, userId: currentUser._id, isTyping });
+  };
+
+  // Clear the indicator when leaving the chat
+  useEffect(() => {
+    return () => {
+      if (typingTimer.current) {
+        clearTimeout(typingTimer.current);
+        setTyping({ conversationId, userId: currentUser._id, isTyping: false });
+      }
+    };
+  }, [conversationId, currentUser._id, setTyping]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, typingName]);
 
   const handleSend = async () => {
     if (!text.trim()) return;
@@ -232,13 +313,14 @@ function ChatWindow({ conversationId, currentUser }: any) {
       content: text,
     });
 
+    updateTyping(false);
     setText("");
   };
 
   return (
     <div className="flex flex-col h-full bg-white rounded-xl shadow-sm p-4">
       <div className="flex-1 overflow-y-auto mb-4 space-y-2">
-        {messages?.map((msg: any) => (
+        {messages?.map((msg) => (
           <div
             key={msg._id}
             className={`px-4 py-2 rounded-2xl max-w-xs text-sm shadow ${
@@ -254,14 +336,24 @@ function ChatWindow({ conversationId, currentUser }: any) {
           </div>
         ))}
 
+        {typingName && (
+          <p className="text-xs text-gray-400 italic">{typingName} is typing...</p>
+        )}
+
         <div ref={messagesEndRef} />
       </div>
 
       <div className="flex gap-2 mt-2 border-t pt-3">
         <input
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          className="flex-1 border rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+          onChange={(e) => {
+            setText(e.target.value);
+            updateTyping(e.target.value.length > 0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSend();
+          }}
+          className="flex-1 min-w-0 border rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
           placeholder="Type message..."
         />
         <button

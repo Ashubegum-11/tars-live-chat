@@ -22,11 +22,12 @@ export const getMessages = query({
     conversationId: v.id("conversations"),
   },
   handler: async (ctx, args) => {
-    const messages = await ctx.db.query("messages").collect();
-
-    return messages
-      .filter((m) => m.conversationId === args.conversationId)
-      .sort((a, b) => a._creationTime - b._creationTime);
+    return await ctx.db
+      .query("messages")
+      .withIndex("by_conversation", (q) =>
+        q.eq("conversationId", args.conversationId)
+      )
+      .collect();
   },
 });
 
